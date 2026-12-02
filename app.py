@@ -1,26 +1,93 @@
-# app.py - Minimal working version (blank page fix ke liye)
+# app.py - Resume Builder (Streamlit)
+#
+# Fill in your details on the left, the preview updates live, and the
+# DOCX download contains every section the preview shows.
+
+import html
+import io
+import re
 
 import streamlit as st
-import io
 from docx import Document
 from docx.shared import Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 # Page config pehle daalo
-st.set_page_config(page_title="Resume Builder - Test", layout="wide")
+st.set_page_config(page_title="Resume Builder", layout="wide")
 
-# Debug message sabse upar (terminal aur app mein dikhega)
-st.write("App starting... Hello Awais! Yeh line dikhi to UI chal raha hai.")
-
-st.title("📄 Simple Resume Builder (Test Version)")
-
-st.markdown("**Yeh minimal version hai – agar yeh title aur inputs dikhte hain to baqi code mein masla tha.**")
+st.title("📄 Simple Resume Builder")
+st.markdown("Fill in your details on the left — the preview updates live, "
+            "and the DOCX download contains every section you see here.")
 
 # Sidebar for info
 with st.sidebar:
     st.header("Status")
     st.info("No API calls in this version → no crash")
     st.write("Streamlit version check:", st.__version__)
+
+
+# --- Helpers (pure functions, covered by tests/test_app.py) ----------------
+
+def esc(text):
+    """Escape user text before it goes into st.markdown.
+
+    st.markdown renders raw HTML, so a name like
+    ``<img src=x onerror=...>`` would otherwise land in the page as live
+    markup. Escaping keeps it visible as plain text.
+    """
+    return html.escape(text or "")
+
+
+def safe_filename(name):
+    """Build a safe download filename from the user's name.
+
+    Strips characters that are illegal in filenames (``/ \\ : * ? " < > |``)
+    so a name can never break the download path; falls back to "Resume".
+    """
+    base = re.sub(r"[^A-Za-z0-9 _.\-]+", "", (name or "").strip())
+    base = re.sub(r"\s+", "_", base).strip("._") or "Resume"
+    return f"{base}_Resume.docx"
+
+
+# Order of sections, shared by the preview and the DOCX export so the
+# download can never silently drop a section the preview shows.
+RESUME_SECTIONS = ("ABOUT ME", "EDUCATION", "EXPERIENCE", "SKILLS")
+
+
+def create_simple_docx(name, job, phone, email, location,
+                       summary, education, experience, skills):
+    """Build the resume DOCX. Every section the preview shows is included.
+
+    Takes the field values as arguments (instead of reading globals) so
+    the export is testable without running Streamlit.
+    """
+    doc = Document()
+
+    heading = doc.add_paragraph()
+    heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = heading.add_run((name or "RESUME").upper())
+    run.font.size = Pt(24)
+    run.bold = True
+
+    for line in (job, f"{phone} | {email} | {location}"):
+        p = doc.add_paragraph(line or "")
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    bodies = {
+        "ABOUT ME": summary,
+        "EDUCATION": education,
+        "EXPERIENCE": experience,
+        "SKILLS": skills,
+    }
+    for title in RESUME_SECTIONS:
+        doc.add_heading(title, level=1)
+        doc.add_paragraph(bodies[title] or "")
+
+    buf = io.BytesIO()
+    doc.save(buf)
+    buf.seek(0)
+    return buf
+
 
 # Main inputs
 col1, col2 = st.columns([1, 1.5])
@@ -38,55 +105,34 @@ with col1:
     experience = st.text_area("Experience", "Freelance AI projects...", height=150)
     skills = st.text_area("Skills", "Python, Streamlit, Groq, HuggingFace", height=100)
 
-    if st.button("Generate Preview"):
-        st.success("Preview generating...")
-
 with col2:
     st.subheader("Resume Preview")
-    st.markdown(f"## {name.upper()}")
-    st.markdown(f"**{job}**")
-    st.markdown(f"{phone} | {email} | {location}")
-    
+    st.markdown(f"## {esc(name.upper())}")
+    st.markdown(f"**{esc(job)}**")
+    st.markdown(f"{esc(phone)} | {esc(email)} | {esc(location)}")
+
     st.markdown("### ABOUT ME")
-    st.write(summary)
-    
+    st.write(esc(summary))
+
     st.markdown("### EDUCATION")
-    st.write(education)
-    
+    st.write(esc(education))
+
     st.markdown("### EXPERIENCE")
-    st.write(experience)
-    
+    st.write(esc(experience))
+
     st.markdown("### SKILLS")
-    st.write(skills)
+    st.write(esc(skills))
 
-# Simple DOCX download (no PDF to avoid fpdf2 issue abhi)
-def create_simple_docx():
-    doc = Document()
-    p = doc.add_paragraph(name.upper())
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.runs[0]
-    run.font.size = Pt(24)
-    run.bold = True
-    
-    doc.add_paragraph(job).alignment = WD_ALIGN_PARAGRAPH.CENTER
-    doc.add_paragraph(f"{phone} | {email} | {location}").alignment = WD_ALIGN_PARAGRAPH.CENTER
-    
-    doc.add_heading("ABOUT ME", level=1)
-    doc.add_paragraph(summary)
-    
-    buf = io.BytesIO()
-    doc.save(buf)
-    buf.seek(0)
-    return buf
-
-if st.button("Download Simple DOCX"):
-    docx_file = create_simple_docx()
+if st.button("Download DOCX"):
+    docx_file = create_simple_docx(
+        name, job, phone, email, location,
+        summary, education, experience, skills,
+    )
     st.download_button(
         label="📥 Download Resume.docx",
         data=docx_file,
-        file_name=f"{name}_Resume.docx",
+        file_name=safe_filename(name),
         mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     )
-
 st.markdown("---")
 st.caption("Agar yeh page poori dikhi (title, inputs, preview) to bata – ab hum Groq/HF wapis add karenge step by step.")

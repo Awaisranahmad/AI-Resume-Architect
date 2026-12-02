@@ -4,6 +4,12 @@
 
 AI Resume Architect is an intelligent resume building and optimization platform that leverages advanced AI to help job seekers create compelling, ATS-compliant resumes. It provides real-time suggestions for content improvement, format optimization, and keyword alignment—ensuring your resume gets noticed by both AI systems and hiring managers.
 
+> **📌 Current status (2026-12-02):** the app in this repo is the minimal
+> working version — fill in your details, see a live preview, and download
+> a DOCX resume with every section included. The AI features listed below
+> (Groq generation, ATS scoring, keyword matching) are the roadmap, not
+> built yet.
+
 ---
 
 ## ✨ Features
@@ -251,6 +257,24 @@ The application automatically:
 
 ---
 
+## 🧪 Tests
+
+`tests/test_app.py` — 9 stdlib `unittest` checks, no API key or network
+needed (Streamlit is stubbed; the DOCX export is tested with the real
+python-docx):
+
+- preview escaping — hostile input (`<script>`, `<img onerror>`, …) never
+  reaches the page as raw markup
+- filename safety — illegal characters stripped, empty name falls back
+- DOCX export — all four sections (About Me, Education, Experience,
+  Skills) present and in order, valid `.docx` file, empty name does not crash
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+---
+
 ## 🤝 Contributing
 
 Contributions are welcome! To contribute:
@@ -307,6 +331,18 @@ For issues, questions, or suggestions:
 3. **Customize for Roles** – Adjust emphasis based on target position
 4. **Update Regularly** – Refresh resume as skills and experience evolve
 5. **Test Multiple Formats** – Try different templates for different industries
+
+---
+
+## 📝 Changelog
+
+- **2026-12-02** — DOCX export now includes every section the preview
+  shows (Education, Experience and Skills were silently dropped before);
+  preview escapes user input so markup in a name or summary can't render
+  as live HTML; download filename is sanitised (a `/` in a name can't
+  break the download) and an empty name no longer crashes the export;
+  debug line and the dead "Generate Preview" button removed; `tests/`
+  added (9 checks, all passing).
 
 ---
 
